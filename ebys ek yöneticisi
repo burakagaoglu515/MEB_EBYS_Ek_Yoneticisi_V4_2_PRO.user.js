@@ -1,0 +1,1321 @@
+// ==UserScript==
+// @name         MEB EBYS Ek Yöneticisi V4.2 PRO
+// @namespace    meb-ebys-ek-yoneticisi
+// @version      4.2
+// @description  EBYS evrak eklerini profesyonel panel ile tek tuşla indirir.
+// @match        https://ebys.meb.gov.tr/*
+// @grant        none
+// @noframes
+// ==/UserScript==
+
+(function () {
+
+    "use strict";
+
+    // =========================================================
+    // AYARLAR
+    // =========================================================
+
+    const PANEL_ID = "ebys-ek-yoneticisi-v42";
+
+    const BEKLEME_ILK = 500;
+    const BEKLEME_EK = 1800;
+    const BEKLEME_SONRAKI = 1200;
+
+    let calisiyor = false;
+    let durdur = false;
+
+    let indirilen = 0;
+    let toplam = 0;
+
+
+    // =========================================================
+    // YARDIMCI FONKSİYON
+    // =========================================================
+
+    function bekle(ms) {
+
+        return new Promise(function (resolve) {
+
+            setTimeout(resolve, ms);
+
+        });
+
+    }
+
+
+    // =========================================================
+    // PANELİ OLUŞTUR
+    // =========================================================
+
+    function panelOlustur() {
+
+        if (document.getElementById(PANEL_ID)) {
+
+            return;
+
+        }
+
+
+        // -----------------------------------------------------
+        // ANA PANEL
+        // -----------------------------------------------------
+
+        const panel =
+            document.createElement("div");
+
+        panel.id = PANEL_ID;
+
+
+        Object.assign(panel.style, {
+
+            position: "fixed",
+
+            right: "18px",
+
+            bottom: "18px",
+
+            width: "350px",
+
+            background: "#fffdf5",
+
+            border: "1px solid #d4b24c",
+
+            borderRadius: "10px",
+
+            boxShadow:
+                "0 8px 30px rgba(0,0,0,.28)",
+
+            zIndex: "2147483647",
+
+            fontFamily:
+                "Arial, Helvetica, sans-serif",
+
+            overflow: "hidden",
+
+            color: "#333"
+
+        });
+
+
+        // =====================================================
+        // BAŞLIK
+        // =====================================================
+
+        const baslik =
+            document.createElement("div");
+
+
+        Object.assign(baslik.style, {
+
+            background:
+                "linear-gradient(135deg,#f7e8a9,#ead078)",
+
+            padding: "13px 15px",
+
+            display: "flex",
+
+            justifyContent: "space-between",
+
+            alignItems: "center",
+
+            borderBottom:
+                "1px solid #d2b34e"
+
+        });
+
+
+        const baslikSol =
+            document.createElement("div");
+
+
+        const baslikYazi =
+            document.createElement("div");
+
+
+        baslikYazi.textContent =
+            "📎 EBYS Ek Yöneticisi";
+
+
+        Object.assign(baslikYazi.style, {
+
+            fontSize: "15px",
+
+            fontWeight: "700",
+
+            color: "#493e00"
+
+        });
+
+
+        const altYazi =
+            document.createElement("div");
+
+
+        altYazi.textContent =
+            "Ekleri tek tuşla yönetin";
+
+
+        Object.assign(altYazi.style, {
+
+            fontSize: "11px",
+
+            marginTop: "3px",
+
+            color: "#75652b"
+
+        });
+
+
+        baslikSol.appendChild(
+            baslikYazi
+        );
+
+        baslikSol.appendChild(
+            altYazi
+        );
+
+
+        // -----------------------------------------------------
+        // KAPAT
+        // -----------------------------------------------------
+
+        const kapat =
+            document.createElement("button");
+
+
+        kapat.textContent = "×";
+
+
+        Object.assign(kapat.style, {
+
+            border: "0",
+
+            background: "transparent",
+
+            fontSize: "25px",
+
+            lineHeight: "25px",
+
+            cursor: "pointer",
+
+            color: "#5d510f",
+
+            padding: "0 2px"
+
+        });
+
+
+        kapat.onclick =
+            function () {
+
+                panel.remove();
+
+            };
+
+
+        baslik.appendChild(
+            baslikSol
+        );
+
+        baslik.appendChild(
+            kapat
+        );
+
+
+        // =====================================================
+        // İÇERİK
+        // =====================================================
+
+        const icerik =
+            document.createElement("div");
+
+
+        Object.assign(icerik.style, {
+
+            padding: "14px"
+
+        });
+
+
+        // =====================================================
+        // DURUM KARTI
+        // =====================================================
+
+        const durumKarti =
+            document.createElement("div");
+
+
+        Object.assign(durumKarti.style, {
+
+            background: "#ffffff",
+
+            border:
+                "1px solid #e4dcb9",
+
+            borderRadius: "7px",
+
+            padding: "10px 11px",
+
+            marginBottom: "11px"
+
+        });
+
+
+        const durum =
+            document.createElement("div");
+
+
+        durum.id =
+            PANEL_ID + "-durum";
+
+
+        durum.textContent =
+            "Hazır";
+
+
+        Object.assign(durum.style, {
+
+            fontSize: "13px",
+
+            fontWeight: "600",
+
+            color: "#514400"
+
+        });
+
+
+        durumKarti.appendChild(
+            durum
+        );
+
+
+        // =====================================================
+        // SAYAC
+        // =====================================================
+
+        const sayacSatiri =
+            document.createElement("div");
+
+
+        Object.assign(sayacSatiri.style, {
+
+            display: "flex",
+
+            justifyContent:
+                "space-between",
+
+            alignItems: "center",
+
+            marginBottom: "7px"
+
+        });
+
+
+        const sayac =
+            document.createElement("div");
+
+
+        sayac.id =
+            PANEL_ID + "-sayac";
+
+
+        sayac.textContent =
+            "📎 0 / 0 ek";
+
+
+        Object.assign(sayac.style, {
+
+            fontSize: "13px",
+
+            fontWeight: "700",
+
+            color: "#3f3f3f"
+
+        });
+
+
+        const yuzde =
+            document.createElement("div");
+
+
+        yuzde.id =
+            PANEL_ID + "-yuzde";
+
+
+        yuzde.textContent =
+            "0%";
+
+
+        Object.assign(yuzde.style, {
+
+            fontSize: "12px",
+
+            fontWeight: "700",
+
+            color: "#a07d00"
+
+        });
+
+
+        sayacSatiri.appendChild(
+            sayac
+        );
+
+        sayacSatiri.appendChild(
+            yuzde
+        );
+
+
+        // =====================================================
+        // PROGRESS BAR
+        // =====================================================
+
+        const progressArka =
+            document.createElement("div");
+
+
+        Object.assign(progressArka.style, {
+
+            width: "100%",
+
+            height: "9px",
+
+            background: "#e7e7e7",
+
+            borderRadius: "10px",
+
+            overflow: "hidden",
+
+            marginBottom: "13px"
+
+        });
+
+
+        const progress =
+            document.createElement("div");
+
+
+        progress.id =
+            PANEL_ID + "-progress";
+
+
+        Object.assign(progress.style, {
+
+            width: "0%",
+
+            height: "100%",
+
+            background:
+                "linear-gradient(90deg,#c99d00,#e4bd21)",
+
+            borderRadius: "10px",
+
+            transition:
+                "width .25s ease"
+
+        });
+
+
+        progressArka.appendChild(
+            progress
+        );
+
+
+        // =====================================================
+        // ANA BUTON
+        // =====================================================
+
+        const baslat =
+            document.createElement("button");
+
+
+        baslat.textContent =
+            "📥  Tüm Ekleri İndir";
+
+
+        Object.assign(baslat.style, {
+
+            width: "100%",
+
+            padding: "11px 10px",
+
+            background:
+                "linear-gradient(135deg,#d8aa00,#c79600)",
+
+            color: "#fff",
+
+            border:
+                "1px solid #b58900",
+
+            borderRadius: "6px",
+
+            fontSize: "14px",
+
+            fontWeight: "700",
+
+            cursor: "pointer",
+
+            boxShadow:
+                "0 2px 5px rgba(0,0,0,.12)",
+
+            transition:
+                "all .15s ease"
+
+        });
+
+
+        baslat.onmouseenter =
+            function () {
+
+                if (!baslat.disabled) {
+
+                    baslat.style.filter =
+                        "brightness(1.08)";
+
+                }
+
+            };
+
+
+        baslat.onmouseleave =
+            function () {
+
+                baslat.style.filter =
+                    "none";
+
+            };
+
+
+        // =====================================================
+        // DURDUR BUTONU
+        // =====================================================
+
+        const durdurButon =
+            document.createElement("button");
+
+
+        durdurButon.textContent =
+            "■  İndirmeyi Durdur";
+
+
+        Object.assign(durdurButon.style, {
+
+            width: "100%",
+
+            padding: "9px 10px",
+
+            marginTop: "7px",
+
+            background: "#f8f8f8",
+
+            color: "#666",
+
+            border:
+                "1px solid #d4d4d4",
+
+            borderRadius: "6px",
+
+            fontSize: "12px",
+
+            fontWeight: "600",
+
+            cursor: "pointer",
+
+            display: "none"
+
+        });
+
+
+        // =====================================================
+        // ALT BİLGİ
+        // =====================================================
+
+        const bilgi =
+            document.createElement("div");
+
+
+        bilgi.textContent =
+            "EBYS Ek Yöneticisi • V4.2 PRO";
+
+
+        Object.assign(bilgi.style, {
+
+            textAlign: "center",
+
+            fontSize: "10px",
+
+            color: "#999",
+
+            marginTop: "10px"
+
+        });
+
+
+        // =====================================================
+        // PANELİ BİRLEŞTİR
+        // =====================================================
+
+        icerik.appendChild(
+            durumKarti
+        );
+
+        icerik.appendChild(
+            sayacSatiri
+        );
+
+        icerik.appendChild(
+            progressArka
+        );
+
+        icerik.appendChild(
+            baslat
+        );
+
+        icerik.appendChild(
+            durdurButon
+        );
+
+        icerik.appendChild(
+            bilgi
+        );
+
+
+        panel.appendChild(
+            baslik
+        );
+
+        panel.appendChild(
+            icerik
+        );
+
+
+        document.body.appendChild(
+            panel
+        );
+
+
+        // =====================================================
+        // BUTONLAR
+        // =====================================================
+
+        baslat.onclick =
+            tumEkleriIndir;
+
+
+        durdurButon.onclick =
+            function () {
+
+                durdur = true;
+
+            };
+
+    }
+
+
+    // =========================================================
+    // DURUM YAZ
+    // =========================================================
+
+    function durumYaz(metin) {
+
+        const el =
+            document.getElementById(
+                PANEL_ID + "-durum"
+            );
+
+
+        if (el) {
+
+            el.textContent =
+                metin;
+
+        }
+
+    }
+
+
+    // =========================================================
+    // SAYACI GÜNCELLE
+    // =========================================================
+
+    function sayacGuncelle() {
+
+        const sayac =
+            document.getElementById(
+                PANEL_ID + "-sayac"
+            );
+
+
+        if (sayac) {
+
+            sayac.textContent =
+                "📎 " +
+                indirilen +
+                " / " +
+                toplam +
+                " ek";
+
+        }
+
+
+        const progress =
+            document.getElementById(
+                PANEL_ID + "-progress"
+            );
+
+
+        const yuzdeEl =
+            document.getElementById(
+                PANEL_ID + "-yuzde"
+            );
+
+
+        let yuzde = 0;
+
+
+        if (toplam > 0) {
+
+            yuzde =
+                Math.min(
+                    100,
+                    Math.round(
+                        indirilen /
+                        toplam *
+                        100
+                    )
+                );
+
+        }
+
+
+        if (progress) {
+
+            progress.style.width =
+                yuzde + "%";
+
+        }
+
+
+        if (yuzdeEl) {
+
+            yuzdeEl.textContent =
+                yuzde + "%";
+
+        }
+
+    }
+
+
+    // =========================================================
+    // BUTON DURUMU
+    // =========================================================
+
+    function butonDurumu(aktif) {
+
+        const panel =
+            document.getElementById(
+                PANEL_ID
+            );
+
+
+        if (!panel) {
+
+            return;
+
+        }
+
+
+        const butonlar =
+            panel.querySelectorAll(
+                "button"
+            );
+
+
+        /*
+         * Buton sırası:
+         *
+         * 0 = Kapat
+         * 1 = Tüm Ekleri İndir
+         * 2 = Durdur
+         */
+
+        const baslat =
+            butonlar[1];
+
+
+        const durdurButon =
+            butonlar[2];
+
+
+        if (aktif) {
+
+            if (baslat) {
+
+                baslat.disabled =
+                    true;
+
+                baslat.style.opacity =
+                    ".55";
+
+                baslat.style.cursor =
+                    "default";
+
+            }
+
+
+            if (durdurButon) {
+
+                durdurButon.style.display =
+                    "block";
+
+            }
+
+        } else {
+
+            if (baslat) {
+
+                baslat.disabled =
+                    false;
+
+                baslat.style.opacity =
+                    "1";
+
+                baslat.style.cursor =
+                    "pointer";
+
+            }
+
+
+            if (durdurButon) {
+
+                durdurButon.style.display =
+                    "none";
+
+            }
+
+        }
+
+    }
+
+
+    // =========================================================
+    // EBYS DOKÜMANLARINI BUL
+    // =========================================================
+
+    function dokumanlariBul() {
+
+        const sonuc = [];
+
+
+        sonuc.push(
+            document
+        );
+
+
+        const iframe =
+            document.getElementById(
+                "fileDownloadIframe"
+            );
+
+
+        if (
+            iframe &&
+            iframe.contentDocument
+        ) {
+
+            sonuc.push(
+                iframe.contentDocument
+            );
+
+        }
+
+
+        return sonuc;
+
+    }
+
+
+    // =========================================================
+    // EK SATIRLARINI BUL
+    // =========================================================
+
+    function ekSatirlariniBul() {
+
+        const satirlar = [];
+
+
+        const dokumanlar =
+            dokumanlariBul();
+
+
+        dokumanlar.forEach(
+            function (doc) {
+
+                const trler =
+                    Array.from(
+                        doc.querySelectorAll(
+                            "tr"
+                        )
+                    );
+
+
+                trler.forEach(
+                    function (tr) {
+
+                        const metin =
+                            (
+                                tr.innerText ||
+                                ""
+                            )
+                            .replace(
+                                /\s+/g,
+                                " "
+                            )
+                            .trim();
+
+
+                        /*
+                         * EK-1
+                         * EK-2
+                         * EK-3
+                         * EK-4
+                         */
+
+                        if (
+                            /^EK-\d+\b/i.test(
+                                metin
+                            )
+                        ) {
+
+                            satirlar.push(
+                                tr
+                            );
+
+                        }
+
+                    }
+                );
+
+            }
+        );
+
+
+        return [
+            ...new Set(
+                satirlar
+            )
+        ];
+
+    }
+
+
+    // =========================================================
+    // SATIRDAKİ İNDİR BUTONUNU BUL
+    // =========================================================
+
+    function satirdakiIndirmeButonunuBul(
+        satir
+    ) {
+
+        const elemanlar =
+            Array.from(
+                satir.querySelectorAll(
+                    "button, a, input, [role='button']"
+                )
+            );
+
+
+        // -----------------------------------------------------
+        // ÖNCELİKLİ ARAMA
+        // -----------------------------------------------------
+
+        for (
+            const el of elemanlar
+        ) {
+
+            const bilgi =
+                (
+                    (el.id || "") +
+                    " " +
+                    (
+                        typeof el.className ===
+                        "string"
+                            ? el.className
+                            : ""
+                    ) +
+                    " " +
+                    (
+                        el.getAttribute(
+                            "title"
+                        ) || ""
+                    ) +
+                    " " +
+                    (
+                        el.getAttribute(
+                            "aria-label"
+                        ) || ""
+                    ) +
+                    " " +
+                    (
+                        el.innerText ||
+                        ""
+                    ) +
+                    " " +
+                    (
+                        el.value ||
+                        ""
+                    ) +
+                    " " +
+                    (
+                        el.getAttribute(
+                            "onclick"
+                        ) || ""
+                    )
+                )
+                .toLowerCase();
+
+
+            if (
+                bilgi.includes("indir") ||
+                bilgi.includes("download")
+            ) {
+
+                return el;
+
+            }
+
+        }
+
+
+        // -----------------------------------------------------
+        // EBYS FALLBACK
+        // -----------------------------------------------------
+
+        if (
+            elemanlar.length
+        ) {
+
+            return elemanlar[0];
+
+        }
+
+
+        return null;
+
+    }
+
+
+    // =========================================================
+    // TÜM EKLERİ BUL
+    // =========================================================
+
+    function ekleriBul() {
+
+        const satirlar =
+            ekSatirlariniBul();
+
+
+        const ekler = [];
+
+
+        satirlar.forEach(
+            function (satir) {
+
+                const buton =
+                    satirdakiIndirmeButonunuBul(
+                        satir
+                    );
+
+
+                if (buton) {
+
+                    ekler.push({
+
+                        satir:
+                            satir,
+
+                        buton:
+                            buton
+
+                    });
+
+                }
+
+            }
+        );
+
+
+        return ekler;
+
+    }
+
+
+    // =========================================================
+    // TEK EKİ İNDİR
+    // =========================================================
+
+    async function tekEkiIndir(
+        ek,
+        sira
+    ) {
+
+        try {
+
+            durumYaz(
+                "📥 " +
+                sira +
+                ". ek indiriliyor..."
+            );
+
+
+            // -------------------------------------------------
+            // GERÇEK EBYS BUTONUNA TIKLA
+            // -------------------------------------------------
+
+            ek.buton.click();
+
+
+            // -------------------------------------------------
+            // EBYS İŞLEMİ BAŞLATSIN
+            // -------------------------------------------------
+
+            await bekle(
+                BEKLEME_EK
+            );
+
+
+            indirilen++;
+
+
+            sayacGuncelle();
+
+
+            return true;
+
+        } catch (hata) {
+
+            console.error(
+                "EBYS indirme hatası:",
+                hata
+            );
+
+
+            return false;
+
+        }
+
+    }
+
+
+    // =========================================================
+    // TÜM EKLERİ İNDİR
+    // =========================================================
+
+    async function tumEkleriIndir() {
+
+        if (calisiyor) {
+
+            return;
+
+        }
+
+
+        calisiyor = true;
+
+        durdur = false;
+
+        indirilen = 0;
+
+        toplam = 0;
+
+
+        butonDurumu(
+            true
+        );
+
+
+        try {
+
+            // -------------------------------------------------
+            // EKLER ARANIYOR
+            // -------------------------------------------------
+
+            durumYaz(
+                "🔎 Ekler aranıyor..."
+            );
+
+
+            await bekle(
+                BEKLEME_ILK
+            );
+
+
+            // -------------------------------------------------
+            // EKLERİ BUL
+            // -------------------------------------------------
+
+            const ekler =
+                ekleriBul();
+
+
+            // -------------------------------------------------
+            // EK YOK
+            // -------------------------------------------------
+
+            if (
+                !ekler.length
+            ) {
+
+                alert(
+                    "📎 Ek bulunamadı.\n\n" +
+                    "Önce Evrak Ekleri sekmesini açın."
+                );
+
+
+                calisiyor =
+                    false;
+
+
+                butonDurumu(
+                    false
+                );
+
+
+                return;
+
+            }
+
+
+            // -------------------------------------------------
+            // TOPLAM EK SAYISI
+            // -------------------------------------------------
+
+            toplam =
+                ekler.length;
+
+
+            sayacGuncelle();
+
+
+            // -------------------------------------------------
+            // EKLERİ SIRAYLA İNDİR
+            // -------------------------------------------------
+
+            for (
+                let i = 0;
+                i < ekler.length;
+                i++
+            ) {
+
+
+                // ---------------------------------------------
+                // DURDURULDU MU?
+                // ---------------------------------------------
+
+                if (durdur) {
+
+                    durumYaz(
+                        "⏹ İndirme durduruldu."
+                    );
+
+
+                    break;
+
+                }
+
+
+                // ---------------------------------------------
+                // EKİ İNDİR
+                // ---------------------------------------------
+
+                await tekEkiIndir(
+                    ekler[i],
+                    i + 1
+                );
+
+
+                // ---------------------------------------------
+                // SONRAKİ EK İÇİN BEKLE
+                // ---------------------------------------------
+
+                await bekle(
+                    BEKLEME_SONRAKI
+                );
+
+            }
+
+
+            // -------------------------------------------------
+            // SONUÇ
+            // -------------------------------------------------
+
+            if (!durdur) {
+
+                if (
+                    indirilen ===
+                    toplam
+                ) {
+
+                    durumYaz(
+                        "✅ Tüm ekler başarıyla indirildi."
+                    );
+
+                } else {
+
+                    durumYaz(
+                        "⚠️ " +
+                        indirilen +
+                        " / " +
+                        toplam +
+                        " ek indirildi."
+                    );
+
+                }
+
+            }
+
+        } catch (hata) {
+
+            console.error(
+                "EBYS Ek Yöneticisi:",
+                hata
+            );
+
+
+            durumYaz(
+                "⚠️ İşlem sırasında hata oluştu."
+            );
+
+        }
+
+
+        calisiyor =
+            false;
+
+
+        butonDurumu(
+            false
+        );
+
+
+        sayacGuncelle();
+
+    }
+
+
+    // =========================================================
+    // BAŞLAT
+    // =========================================================
+
+    setTimeout(
+        function () {
+
+            panelOlustur();
+
+        },
+        1500
+    );
+
+
+})();
